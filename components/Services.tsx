@@ -1,91 +1,89 @@
 'use client'
 
-import { motion } from 'framer-motion'
-import { Heart, User, Brain, Clock, Shield, Star } from 'lucide-react'
+import {
+  Heart,
+  Brain,
+  Coffee,
+  Clock,
+  Utensils,
+  Pill,
+  Home,
+  Car,
+  User,
+  Activity,
+} from 'lucide-react'
+import { SERVICES } from '@/lib/config'
 
-export default function Services() {
-  const services = [
-    {
-      icon: Heart,
-      title: 'Companion Care',
-      description: 'Social interaction, meal preparation, light housekeeping, and more.'
-    },
-    {
-      icon: User,
-      title: 'Personal Care',
-      description: 'Assistance with bathing, dressing, grooming, and mobility.'
-    },
-    {
-      icon: Brain,
-      title: 'Dementia & Alzheimer\'s Care',
-      description: 'Specialized care for clients with memory loss.'
-    },
-    {
-      icon: Clock,
-      title: 'Respite Care',
-      description: 'Short-term relief for family caregivers.'
-    },
-    {
-      icon: Shield,
-      title: '24-Hour Care',
-      description: 'Around-the-clock care for clients who need constant support.'
-    },
-    {
-      icon: Star,
-      title: 'Veterans Care',
-      description: 'Specialized care for veterans with VA benefits assistance.'
-    }
-  ]
+const ICON_MAP: Record<string, React.ElementType> = {
+  heart: Heart,
+  brain: Brain,
+  coffee: Coffee,
+  clock: Clock,
+  utensils: Utensils,
+  pill: Pill,
+  home: Home,
+  car: Car,
+  user: User,
+  activity: Activity,
+}
+
+interface ServicesProps {
+  highlightedServices?: string[]
+}
+
+export default function Services({ highlightedServices = [] }: ServicesProps) {
+  // Sort services: highlighted ones first
+  const sortedServices = [...SERVICES].sort((a, b) => {
+    const aHighlighted = highlightedServices.includes(a.id)
+    const bHighlighted = highlightedServices.includes(b.id)
+    if (aHighlighted && !bHighlighted) return -1
+    if (!aHighlighted && bHighlighted) return 1
+    return 0
+  })
 
   return (
-    <section id="services" className="py-16 md:py-24 bg-cream">
-      <div className="container mx-auto px-4">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          viewport={{ once: true }}
-          className="text-center max-w-3xl mx-auto mb-16"
-        >
-          <p className="section-label">OUR SERVICES</p>
-          <h2 className="section-headline">A Wide Range of Services</h2>
-          <p className="text-lg text-gray-600">
-            Comprehensive care tailored to your family's unique needs
+    <section id="services" className="section bg-section-muted">
+      <div className="container-page">
+        <div className="text-center mb-12">
+          <p className="section-label">Our Services</p>
+          <h2 className="heading-2 mb-4">Compassionate Care, Tailored to You</h2>
+          <p className="body-text max-w-2xl mx-auto">
+            Every family&apos;s needs are unique. We offer a range of services that can be
+            customized to fit your loved one&apos;s situation.
           </p>
-        </motion.div>
-
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {services.map((service, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: index * 0.1 }}
-              viewport={{ once: true }}
-              className="card group"
-            >
-              <div className="w-16 h-16 bg-primary-light rounded-2xl flex items-center justify-center mb-6 group-hover:bg-primary transition-colors">
-                <service.icon className="w-8 h-8 text-primary group-hover:text-white transition-colors" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">{service.title}</h3>
-              <p className="text-gray-600 leading-relaxed">{service.description}</p>
-            </motion.div>
-          ))}
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.6 }}
-          viewport={{ once: true }}
-          className="text-center mt-12"
-        >
-          <a href="#contact" className="btn-primary">
-            Learn More About Our Services
-          </a>
-        </motion.div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {sortedServices.map((service) => {
+            const Icon = ICON_MAP[service.icon] || Heart
+            const isHighlighted = highlightedServices.includes(service.id)
+
+            return (
+              <div
+                key={service.id}
+                className={`service-card hover-lift ${
+                  isHighlighted ? 'ring-2 ring-primary-500 ring-offset-2' : ''
+                }`}
+              >
+                <div
+                  className={`service-card-icon ${
+                    isHighlighted ? 'bg-primary-500 text-white' : ''
+                  }`}
+                >
+                  <Icon className="w-6 h-6" />
+                </div>
+                <h3 className="heading-3 mb-2">{service.title}</h3>
+                <p className="text-gray-600">{service.description}</p>
+                {isHighlighted && (
+                  <span className="inline-block mt-3 text-sm font-medium text-primary-600 bg-primary-50 px-3 py-1 rounded-full">
+                    Featured Service
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
     </section>
   )
 }
-

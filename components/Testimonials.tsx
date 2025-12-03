@@ -1,93 +1,102 @@
-import { Star } from 'lucide-react'
+'use client'
 
-const testimonials = [
-  {
-    name: 'Sarah K.',
-    location: 'Chula Vista, CA',
-    text: "I was at my wit's end before I found them. My mom has dementia and it was just too much for me to handle on my own. The caregiver they sent is a godsend. My mom is happier, and I can finally sleep at night.",
-    rating: 5,
-  },
-  {
-    name: 'David L.',
-    location: 'La Mesa, CA',
-    text: "My dad is so stubborn and refused help from anyone. But the caregiver won him over. She's patient, kind, and he actually looks forward to her visits. It's taken so much pressure off of me.",
-    rating: 5,
-  },
-  {
-    name: 'Maria G.',
-    location: 'National City, CA',
-    text: "The care coordinators really listened to our needs and found the perfect match for my mother. She has mobility issues and needs someone patient and gentle. We couldn't be happier with the service.",
-    rating: 5,
-  },
-]
+import { useState, useEffect, useCallback } from 'react'
+import { ChevronLeft, ChevronRight, Quote } from 'lucide-react'
+import { TESTIMONIALS } from '@/lib/config'
 
 export default function Testimonials() {
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
+
+  const nextSlide = useCallback(() => {
+    setCurrentIndex((prev) => (prev + 1) % TESTIMONIALS.length)
+  }, [])
+
+  const prevSlide = useCallback(() => {
+    setCurrentIndex((prev) => (prev - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)
+  }, [])
+
+  const goToSlide = (index: number) => {
+    setCurrentIndex(index)
+  }
+
+  // Auto-rotate every 6 seconds
+  useEffect(() => {
+    if (isPaused) return
+
+    const timer = setInterval(nextSlide, 6000)
+    return () => clearInterval(timer)
+  }, [isPaused, nextSlide])
+
   return (
-    <section id="testimonials" className="py-20 lg:py-32 bg-cream">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <span className="text-primary text-sm font-semibold uppercase tracking-wider">
-            TESTIMONIALS
-          </span>
-          <h2 className="text-4xl lg:text-5xl font-bold text-gray-900 mt-4">
-            What Families in San Diego Are Saying
-          </h2>
+    <section className="section bg-white">
+      <div className="container-page">
+        <div className="text-center mb-12">
+          <p className="section-label">Testimonials</p>
+          <h2 className="heading-2">What Families Are Saying</h2>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
-          {testimonials.map((testimonial, index) => (
-            <div 
-              key={index}
-              className="bg-white rounded-2xl p-8 shadow-lg hover:shadow-2xl transition-all hover:-translate-y-2 duration-300"
-            >
-              {/* Star rating */}
-              <div className="flex gap-1 mb-4">
-                {[...Array(testimonial.rating)].map((_, i) => (
-                  <Star key={i} className="text-yellow-400 fill-yellow-400" size={20} />
-                ))}
+        <div
+          className="relative max-w-4xl mx-auto"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+        >
+          {/* Testimonial Card */}
+          <div className="testimonial-card min-h-[280px] flex flex-col justify-center">
+            <Quote className="w-10 h-10 text-primary-200 mb-4" />
+            <blockquote className="text-xl md:text-2xl text-gray-700 leading-relaxed mb-6">
+              &ldquo;{TESTIMONIALS[currentIndex].quote}&rdquo;
+            </blockquote>
+            <footer className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center">
+                <span className="text-primary-600 font-bold text-lg">
+                  {TESTIMONIALS[currentIndex].name[0]}
+                </span>
               </div>
-
-              {/* Testimonial text */}
-              <p className="text-gray-700 leading-relaxed mb-6 italic">
-                "{testimonial.text}"
-              </p>
-
-              {/* Author */}
-              <div className="border-t border-gray-100 pt-4">
-                <p className="font-bold text-gray-900">{testimonial.name}</p>
-                <p className="text-sm text-gray-500">{testimonial.location}</p>
+              <div>
+                <p className="font-semibold text-gray-900">
+                  {TESTIMONIALS[currentIndex].name} {TESTIMONIALS[currentIndex].initial}.
+                </p>
+                <p className="text-sm text-gray-500">
+                  {TESTIMONIALS[currentIndex].relationship}, {TESTIMONIALS[currentIndex].city}
+                </p>
               </div>
-            </div>
-          ))}
-        </div>
+            </footer>
+          </div>
 
-        {/* Trust badges */}
-        <div className="mt-16 text-center">
-          <div className="inline-flex flex-wrap items-center justify-center gap-8 bg-white rounded-2xl px-8 py-6 shadow-lg">
-            <div className="text-center">
-              <p className="text-3xl font-bold text-primary">300+</p>
-              <p className="text-sm text-gray-600">Families Served</p>
-            </div>
-            <div className="h-12 w-px bg-gray-200"></div>
-            <div className="text-center">
-              <p className="text-3xl font-bold text-primary">4.9/5</p>
-              <p className="text-sm text-gray-600">Average Rating</p>
-            </div>
-            <div className="h-12 w-px bg-gray-200"></div>
-            <div className="text-center">
-              <p className="text-3xl font-bold text-primary">15+</p>
-              <p className="text-sm text-gray-600">Years Experience</p>
-            </div>
-            <div className="h-12 w-px bg-gray-200"></div>
-            <div className="text-center">
-              <p className="text-3xl font-bold text-primary">94%</p>
-              <p className="text-sm text-gray-600">Client Retention</p>
-            </div>
+          {/* Navigation Arrows */}
+          <button
+            onClick={prevSlide}
+            className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 lg:-translate-x-12 w-10 h-10 rounded-full bg-white shadow-soft flex items-center justify-center text-gray-600 hover:text-primary-600 transition-colors"
+            aria-label="Previous testimonial"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            onClick={nextSlide}
+            className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 lg:translate-x-12 w-10 h-10 rounded-full bg-white shadow-soft flex items-center justify-center text-gray-600 hover:text-primary-600 transition-colors"
+            aria-label="Next testimonial"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+
+          {/* Dots */}
+          <div className="flex justify-center gap-2 mt-8">
+            {TESTIMONIALS.map((_, index) => (
+              <button
+                key={index}
+                onClick={() => goToSlide(index)}
+                className={`w-3 h-3 rounded-full transition-colors ${
+                  index === currentIndex
+                    ? 'bg-primary-500'
+                    : 'bg-gray-300 hover:bg-gray-400'
+                }`}
+                aria-label={`Go to testimonial ${index + 1}`}
+              />
+            ))}
           </div>
         </div>
       </div>
     </section>
   )
 }
-
-

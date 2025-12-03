@@ -1,151 +1,442 @@
 'use client'
 
-import { useState } from 'react'
-import { CheckCircle } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { Loader2 } from 'lucide-react'
+import {
+  CARE_TYPE_OPTIONS,
+  WHO_NEEDS_CARE_OPTIONS,
+  TIMELINE_OPTIONS,
+  CONTACT_METHOD_OPTIONS,
+  type CareType,
+} from '@/lib/config'
+import { getUTMParams, isValidEmail, isValidPhone, cn } from '@/lib/utils'
 
-export default function ContactForm() {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
+interface ContactFormProps {
+  defaultCareType?: CareType
+  landingPageId?: string
+  compact?: boolean
+}
+
+interface FormData {
+  fullName: string
+  phone: string
+  email: string
+  whoNeedsCare: string
+  careType: string
+  zipCode: string
+  timeline: string
+  contactMethod: string
+  message: string
+}
+
+interface FormErrors {
+  fullName?: string
+  phone?: string
+  email?: string
+  whoNeedsCare?: string
+  careType?: string
+  zipCode?: string
+  timeline?: string
+  contactMethod?: string
+}
+
+export default function ContactForm({
+  defaultCareType = 'general-care',
+  landingPageId = 'general',
+  compact = false,
+}: ContactFormProps) {
+  const router = useRouter()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [utmParams, setUtmParams] = useState<Record<string, string>>({})
+
+  const [formData, setFormData] = useState<FormData>({
+    fullName: '',
     phone: '',
+    email: '',
+    whoNeedsCare: '',
+    careType: defaultCareType,
+    zipCode: '',
+    timeline: '',
+    contactMethod: 'phone',
     message: '',
   })
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isSubmitted, setIsSubmitted] = useState(false)
+
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+
+  // Capture UTM params on mount
+  useEffect(() => {
+    setUtmParams(getUTMParams())
+  }, [])
+
+  // Update care type if default changes
+  useEffect(() => {
+    setFormData((prev) => ({ ...prev, careType: defaultCareType }))
+  }, [defaultCareType])
+
+  const validateField = (name: string, value: string): string | undefined => {
+    switch (name) {
+      case 'fullName':
+        if (!value.trim()) return 'Please enter your name'
+        if (value.trim().length < 2) return 'Name must be at least 2 characters'
+        break
+      case 'phone':
+        if (!value.trim()) return 'Please enter your phone number'
+        if (!isValidPhone(value)) return 'Please enter a valid phone number'
+        break
+      case 'email':
+        if (!value.trim()) return 'Please enter your email address'
+        if (!isValidEmail(value)) return 'Please enter a valid email address'
+        break
+      case 'whoNeedsCare':
+        if (!value) return 'Please select who needs care'
+        break
+      case 'careType':
+        if (!value) return 'Please select the type of care needed'
+        break
+      case 'zipCode':
+        if (!value.trim()) return 'Please enter your zip code or city'
+        break
+      case 'timeline':
+        if (!value) return 'Please select when you need care'
+        break
+    }
+    return undefined
+  }
+
+  const validateForm = (): boolean => {
+    const newErrors: FormErrors = {}
+
+    const requiredFields = [
+      'fullName',
+      'phone',
+      'email',
+      'whoNeedsCare',
+      'careType',
+      'zipCode',
+      'timeline',
+    ]
+
+    requiredFields.forEach((field) => {
+      const error = validateField(field, formData[field as keyof FormData])
+      if (error) newErrors[field as keyof FormErrors] = error
+    })
+
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
+  const handleChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >
+  ) => {
+    const { name, value } = e.target
+    setFormData((prev) => ({ ...prev, [name]: value }))
+
+    // Clear error when field is modified
+    if (errors[name as keyof FormErrors]) {
+      setErrors((prev) => ({ ...prev, [name]: undefined }))
+    }
+    setSubmitError(null)
+  }
+
+  const handleBlur = (
+    e: React.FocusEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >
+  ) => {
+    const { name, value } = e.target
+    setTouched((prev) => ({ ...prev, [name]: true }))
+
+    const error = validateField(name, value)
+    if (error) {
+      setErrors((prev) => ({ ...prev, [name]: error }))
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setSubmitError(null)
+
+    // Mark all fields as touched
+    const allTouched = Object.keys(formData).reduce(
+      (acc, key) => ({ ...acc, [key]: true }),
+      {}
+    )
+    setTouched(allTouched)
+
+    if (!validateForm()) {
+      return
+    }
+
     setIsSubmitting(true)
-    
-    // Simulate form submission
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    
-    setIsSubmitting(false)
-    setIsSubmitted(true)
-    
-    // Reset form after 3 seconds
-    setTimeout(() => {
-      setIsSubmitted(false)
-      setFormData({ name: '', email: '', phone: '', message: '' })
-    }, 3000)
+
+    try {
+      const payload = {
+        ...formData,
+        landingPageId,
+        ...utmParams,
+        referrer: typeof document !== 'undefined' ? document.referrer : '',
+        submittedAt: new Date().toISOString(),
+      }
+
+      const response = await fetch('/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to submit form')
+      }
+
+      // Redirect to thank you page
+      router.push(`/thank-you?from=${landingPageId}`)
+    } catch {
+      setSubmitError(
+        'Something went wrong while sending your request. Please try again or call us directly.'
+      )
+      setIsSubmitting(false)
+    }
   }
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    })
-  }
+  const inputClasses = (fieldName: string) =>
+    cn('input', touched[fieldName] && errors[fieldName as keyof FormErrors] && 'input-error')
+
+  const selectClasses = (fieldName: string) =>
+    cn('select', touched[fieldName] && errors[fieldName as keyof FormErrors] && 'input-error')
 
   return (
-    <section id="contact" className="py-20 lg:py-32 bg-cream">
-      <div className="container mx-auto px-4 max-w-4xl">
-        <div className="text-center mb-12">
-          <h2 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-6">
-            Ready to Get Started?
-          </h2>
-          <p className="text-xl text-gray-600">
-            Fill out the form below and we'll call you within 2 hours on business days
-          </p>
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      {/* Name and Phone row */}
+      <div className={compact ? 'space-y-5' : 'grid md:grid-cols-2 gap-5'}>
+        <div>
+          <label htmlFor="fullName" className="label label-required">
+            Full Name
+          </label>
+          <input
+            type="text"
+            id="fullName"
+            name="fullName"
+            value={formData.fullName}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            className={inputClasses('fullName')}
+            placeholder="Your full name"
+            autoComplete="name"
+          />
+          {touched.fullName && errors.fullName && (
+            <p className="error-message">{errors.fullName}</p>
+          )}
         </div>
 
-        <div className="bg-white rounded-3xl p-8 lg:p-12 shadow-2xl">
-          {isSubmitted ? (
-            <div className="text-center py-12">
-              <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
-                <CheckCircle className="text-green-600" size={40} />
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">
-                Thank You!
-              </h3>
-              <p className="text-gray-600">
-                We've received your request and will contact you shortly.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid md:grid-cols-2 gap-6">
-                <div>
-                  <label htmlFor="name" className="block text-gray-700 font-semibold mb-2">
-                    Your Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="name"
-                    name="name"
-                    required
-                    value={formData.name}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
-                    placeholder="John Smith"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="phone" className="block text-gray-700 font-semibold mb-2">
-                    Phone Number <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    id="phone"
-                    name="phone"
-                    required
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
-                    placeholder="(619) 555-0123"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="email" className="block text-gray-700 font-semibold mb-2">
-                  Email Address <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  required
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
-                  placeholder="john@example.com"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="message" className="block text-gray-700 font-semibold mb-2">
-                  Tell us about your needs (optional)
-                </label>
-                <textarea
-                  id="message"
-                  name="message"
-                  rows={4}
-                  value={formData.message}
-                  onChange={handleChange}
-                  className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition resize-none"
-                  placeholder="Tell us about your loved one's situation..."
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full bg-primary text-white px-8 py-4 rounded-full font-semibold hover:bg-primary-dark transition shadow-xl hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSubmitting ? 'Submitting...' : 'Get Your Free Consultation'}
-              </button>
-
-              <p className="text-sm text-gray-500 text-center">
-                We respect your privacy and will never share your information.
-              </p>
-            </form>
+        <div>
+          <label htmlFor="phone" className="label label-required">
+            Phone Number
+          </label>
+          <input
+            type="tel"
+            id="phone"
+            name="phone"
+            value={formData.phone}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            className={inputClasses('phone')}
+            placeholder="(555) 123-4567"
+            autoComplete="tel"
+          />
+          {touched.phone && errors.phone && (
+            <p className="error-message">{errors.phone}</p>
           )}
         </div>
       </div>
-    </section>
+
+      {/* Email */}
+      <div>
+        <label htmlFor="email" className="label label-required">
+          Email Address
+        </label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          value={formData.email}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          className={inputClasses('email')}
+          placeholder="you@example.com"
+          autoComplete="email"
+        />
+        {touched.email && errors.email && (
+          <p className="error-message">{errors.email}</p>
+        )}
+      </div>
+
+      {/* Who needs care and Care type row */}
+      <div className={compact ? 'space-y-5' : 'grid md:grid-cols-2 gap-5'}>
+        <div>
+          <label htmlFor="whoNeedsCare" className="label label-required">
+            Who needs care?
+          </label>
+          <select
+            id="whoNeedsCare"
+            name="whoNeedsCare"
+            value={formData.whoNeedsCare}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            className={selectClasses('whoNeedsCare')}
+          >
+            <option value="">Select...</option>
+            {WHO_NEEDS_CARE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {touched.whoNeedsCare && errors.whoNeedsCare && (
+            <p className="error-message">{errors.whoNeedsCare}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="careType" className="label label-required">
+            Type of care needed
+          </label>
+          <select
+            id="careType"
+            name="careType"
+            value={formData.careType}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            className={selectClasses('careType')}
+          >
+            {CARE_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {touched.careType && errors.careType && (
+            <p className="error-message">{errors.careType}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Zip and Timeline row */}
+      <div className={compact ? 'space-y-5' : 'grid md:grid-cols-2 gap-5'}>
+        <div>
+          <label htmlFor="zipCode" className="label label-required">
+            Zip Code or City
+          </label>
+          <input
+            type="text"
+            id="zipCode"
+            name="zipCode"
+            value={formData.zipCode}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            className={inputClasses('zipCode')}
+            placeholder="90210 or City name"
+            autoComplete="postal-code"
+          />
+          {touched.zipCode && errors.zipCode && (
+            <p className="error-message">{errors.zipCode}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="timeline" className="label label-required">
+            When do you need care?
+          </label>
+          <select
+            id="timeline"
+            name="timeline"
+            value={formData.timeline}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            className={selectClasses('timeline')}
+          >
+            <option value="">Select...</option>
+            {TIMELINE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {touched.timeline && errors.timeline && (
+            <p className="error-message">{errors.timeline}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Contact method */}
+      <div>
+        <label htmlFor="contactMethod" className="label">
+          Preferred contact method
+        </label>
+        <select
+          id="contactMethod"
+          name="contactMethod"
+          value={formData.contactMethod}
+          onChange={handleChange}
+          className="select"
+        >
+          {CONTACT_METHOD_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Message */}
+      {!compact && (
+        <div>
+          <label htmlFor="message" className="label">
+            Tell us about your situation (optional)
+          </label>
+          <textarea
+            id="message"
+            name="message"
+            value={formData.message}
+            onChange={handleChange}
+            className="textarea"
+            placeholder="Share any details that would help us understand your needs..."
+            rows={3}
+          />
+        </div>
+      )}
+
+      {/* Submit error */}
+      {submitError && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-soft text-red-700">
+          {submitError}
+        </div>
+      )}
+
+      {/* Submit button */}
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="btn-primary-lg w-full"
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className="w-5 h-5 animate-spin mr-2" />
+            Submitting...
+          </>
+        ) : (
+          'Get Pricing'
+        )}
+      </button>
+
+      {/* Privacy note */}
+      <p className="text-sm text-gray-500 text-center">
+        No obligation. Just honest guidance for your family.
+      </p>
+    </form>
   )
 }
-
-
