@@ -2,49 +2,34 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
-import {
-  CARE_TYPE_OPTIONS,
-  WHO_NEEDS_CARE_OPTIONS,
-  TIMELINE_OPTIONS,
-  CONTACT_METHOD_OPTIONS,
-  type CareType,
-} from '@/lib/config'
-import { getUTMParams, isValidEmail, isValidPhone, cn } from '@/lib/utils'
+import { Loader2, Check } from 'lucide-react'
+import { getUTMParams, isValidPhone, cn } from '@/lib/utils'
 
 interface ContactFormProps {
-  defaultCareType?: CareType
   landingPageId?: string
-  compact?: boolean
 }
 
 interface FormData {
   fullName: string
   phone: string
-  email: string
-  whoNeedsCare: string
-  careType: string
-  zipCode: string
-  timeline: string
-  contactMethod: string
+  bestTime: string
   message: string
 }
 
 interface FormErrors {
   fullName?: string
   phone?: string
-  email?: string
-  whoNeedsCare?: string
-  careType?: string
-  zipCode?: string
-  timeline?: string
-  contactMethod?: string
 }
 
+const BEST_TIME_OPTIONS = [
+  { value: 'morning', label: 'Morning (8am - 12pm)' },
+  { value: 'afternoon', label: 'Afternoon (12pm - 5pm)' },
+  { value: 'evening', label: 'Evening (5pm - 8pm)' },
+  { value: 'anytime', label: 'Anytime' },
+]
+
 export default function ContactForm({
-  defaultCareType = 'general-care',
   landingPageId = 'general',
-  compact = false,
 }: ContactFormProps) {
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -54,27 +39,18 @@ export default function ContactForm({
   const [formData, setFormData] = useState<FormData>({
     fullName: '',
     phone: '',
-    email: '',
-    whoNeedsCare: '',
-    careType: defaultCareType,
-    zipCode: '',
-    timeline: '',
-    contactMethod: 'phone',
+    bestTime: 'anytime',
     message: '',
   })
 
   const [errors, setErrors] = useState<FormErrors>({})
   const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [focused, setFocused] = useState<Record<string, boolean>>({})
 
   // Capture UTM params on mount
   useEffect(() => {
     setUtmParams(getUTMParams())
   }, [])
-
-  // Update care type if default changes
-  useEffect(() => {
-    setFormData((prev) => ({ ...prev, careType: defaultCareType }))
-  }, [defaultCareType])
 
   const validateField = (name: string, value: string): string | undefined => {
     switch (name) {
@@ -86,39 +62,19 @@ export default function ContactForm({
         if (!value.trim()) return 'Please enter your phone number'
         if (!isValidPhone(value)) return 'Please enter a valid phone number'
         break
-      case 'email':
-        if (!value.trim()) return 'Please enter your email address'
-        if (!isValidEmail(value)) return 'Please enter a valid email address'
-        break
-      case 'whoNeedsCare':
-        if (!value) return 'Please select who needs care'
-        break
-      case 'careType':
-        if (!value) return 'Please select the type of care needed'
-        break
-      case 'zipCode':
-        if (!value.trim()) return 'Please enter your zip code or city'
-        break
-      case 'timeline':
-        if (!value) return 'Please select when you need care'
-        break
     }
     return undefined
+  }
+
+  const isFieldValid = (name: string): boolean => {
+    const value = formData[name as keyof FormData]
+    return touched[name] && !validateField(name, value) && value.length > 0
   }
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {}
 
-    const requiredFields = [
-      'fullName',
-      'phone',
-      'email',
-      'whoNeedsCare',
-      'careType',
-      'zipCode',
-      'timeline',
-    ]
-
+    const requiredFields = ['fullName', 'phone']
     requiredFields.forEach((field) => {
       const error = validateField(field, formData[field as keyof FormData])
       if (error) newErrors[field as keyof FormErrors] = error
@@ -129,9 +85,7 @@ export default function ContactForm({
   }
 
   const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
@@ -143,12 +97,15 @@ export default function ContactForm({
     setSubmitError(null)
   }
 
+  const handleFocus = (name: string) => {
+    setFocused((prev) => ({ ...prev, [name]: true }))
+  }
+
   const handleBlur = (
-    e: React.FocusEvent<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >
+    e: React.FocusEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target
+    setFocused((prev) => ({ ...prev, [name]: false }))
     setTouched((prev) => ({ ...prev, [name]: true }))
 
     const error = validateField(name, value)
@@ -203,216 +160,135 @@ export default function ContactForm({
     }
   }
 
-  const inputClasses = (fieldName: string) =>
-    cn('input', touched[fieldName] && errors[fieldName as keyof FormErrors] && 'input-error')
-
-  const selectClasses = (fieldName: string) =>
-    cn('select', touched[fieldName] && errors[fieldName as keyof FormErrors] && 'input-error')
+  const shouldFloat = (name: string) => {
+    return focused[name] || formData[name as keyof FormData].length > 0
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-      {/* Name and Phone row */}
-      <div className={compact ? 'space-y-5' : 'grid md:grid-cols-2 gap-5'}>
-        <div>
-          <label htmlFor="fullName" className="label label-required">
-            Full Name
-          </label>
-          <input
-            type="text"
-            id="fullName"
-            name="fullName"
-            value={formData.fullName}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className={inputClasses('fullName')}
-            placeholder="Your full name"
-            autoComplete="name"
-          />
-          {touched.fullName && errors.fullName && (
-            <p className="error-message">{errors.fullName}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="phone" className="label label-required">
-            Phone Number
-          </label>
-          <input
-            type="tel"
-            id="phone"
-            name="phone"
-            value={formData.phone}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className={inputClasses('phone')}
-            placeholder="(555) 123-4567"
-            autoComplete="tel"
-          />
-          {touched.phone && errors.phone && (
-            <p className="error-message">{errors.phone}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Email */}
-      <div>
-        <label htmlFor="email" className="label label-required">
-          Email Address
-        </label>
+    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      {/* Name Field */}
+      <div className="floating-label-wrapper">
         <input
-          type="email"
-          id="email"
-          name="email"
-          value={formData.email}
+          type="text"
+          id="fullName"
+          name="fullName"
+          value={formData.fullName}
           onChange={handleChange}
+          onFocus={() => handleFocus('fullName')}
           onBlur={handleBlur}
-          className={inputClasses('email')}
-          placeholder="you@example.com"
-          autoComplete="email"
+          className={cn(
+            'floating-input',
+            touched.fullName && errors.fullName && 'border-red-400 focus:border-red-400'
+          )}
+          placeholder=" "
+          autoComplete="name"
         />
-        {touched.email && errors.email && (
-          <p className="error-message">{errors.email}</p>
+        <label
+          htmlFor="fullName"
+          className={cn(
+            'floating-label',
+            shouldFloat('fullName') && 'floating-label-active'
+          )}
+        >
+          Your Name
+        </label>
+        {isFieldValid('fullName') && (
+          <Check className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-sage animate-fadeIn" />
+        )}
+        {touched.fullName && errors.fullName && (
+          <p className="text-sm text-red-500 mt-2">{errors.fullName}</p>
         )}
       </div>
 
-      {/* Who needs care and Care type row */}
-      <div className={compact ? 'space-y-5' : 'grid md:grid-cols-2 gap-5'}>
-        <div>
-          <label htmlFor="whoNeedsCare" className="label label-required">
-            Who needs care?
-          </label>
-          <select
-            id="whoNeedsCare"
-            name="whoNeedsCare"
-            value={formData.whoNeedsCare}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className={selectClasses('whoNeedsCare')}
-          >
-            <option value="">Select...</option>
-            {WHO_NEEDS_CARE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {touched.whoNeedsCare && errors.whoNeedsCare && (
-            <p className="error-message">{errors.whoNeedsCare}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="careType" className="label label-required">
-            Type of care needed
-          </label>
-          <select
-            id="careType"
-            name="careType"
-            value={formData.careType}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className={selectClasses('careType')}
-          >
-            {CARE_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {touched.careType && errors.careType && (
-            <p className="error-message">{errors.careType}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Zip and Timeline row */}
-      <div className={compact ? 'space-y-5' : 'grid md:grid-cols-2 gap-5'}>
-        <div>
-          <label htmlFor="zipCode" className="label label-required">
-            Zip Code or City
-          </label>
-          <input
-            type="text"
-            id="zipCode"
-            name="zipCode"
-            value={formData.zipCode}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className={inputClasses('zipCode')}
-            placeholder="90210 or City name"
-            autoComplete="postal-code"
-          />
-          {touched.zipCode && errors.zipCode && (
-            <p className="error-message">{errors.zipCode}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="timeline" className="label label-required">
-            When do you need care?
-          </label>
-          <select
-            id="timeline"
-            name="timeline"
-            value={formData.timeline}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className={selectClasses('timeline')}
-          >
-            <option value="">Select...</option>
-            {TIMELINE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {touched.timeline && errors.timeline && (
-            <p className="error-message">{errors.timeline}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Contact method */}
-      <div>
-        <label htmlFor="contactMethod" className="label">
-          Preferred contact method
-        </label>
-        <select
-          id="contactMethod"
-          name="contactMethod"
-          value={formData.contactMethod}
+      {/* Phone Field */}
+      <div className="floating-label-wrapper">
+        <input
+          type="tel"
+          id="phone"
+          name="phone"
+          value={formData.phone}
           onChange={handleChange}
-          className="select"
+          onFocus={() => handleFocus('phone')}
+          onBlur={handleBlur}
+          className={cn(
+            'floating-input',
+            touched.phone && errors.phone && 'border-red-400 focus:border-red-400'
+          )}
+          placeholder=" "
+          autoComplete="tel"
+        />
+        <label
+          htmlFor="phone"
+          className={cn(
+            'floating-label',
+            shouldFloat('phone') && 'floating-label-active'
+          )}
         >
-          {CONTACT_METHOD_OPTIONS.map((opt) => (
+          Phone Number
+        </label>
+        {isFieldValid('phone') && (
+          <Check className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-sage animate-fadeIn" />
+        )}
+        {touched.phone && errors.phone && (
+          <p className="text-sm text-red-500 mt-2">{errors.phone}</p>
+        )}
+        <p className="text-sm text-ink/50 mt-2">
+          We&apos;ll call you at this number
+        </p>
+      </div>
+
+      {/* Best Time to Call */}
+      <div className="floating-label-wrapper">
+        <select
+          id="bestTime"
+          name="bestTime"
+          value={formData.bestTime}
+          onChange={handleChange}
+          onFocus={() => handleFocus('bestTime')}
+          onBlur={handleBlur}
+          className="floating-input floating-select"
+        >
+          {BEST_TIME_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
           ))}
         </select>
+        <label
+          htmlFor="bestTime"
+          className="floating-label floating-label-active"
+        >
+          Best Time to Call
+        </label>
       </div>
 
-      {/* Message */}
-      {!compact && (
-        <div>
-          <label htmlFor="message" className="label">
-            Tell us about your situation (optional)
-          </label>
-          <textarea
-            id="message"
-            name="message"
-            value={formData.message}
-            onChange={handleChange}
-            className="textarea"
-            placeholder="Share any details that would help us understand your needs..."
-            rows={3}
-          />
-        </div>
-      )}
+      {/* Message (optional) */}
+      <div className="floating-label-wrapper">
+        <textarea
+          id="message"
+          name="message"
+          value={formData.message}
+          onChange={handleChange}
+          onFocus={() => handleFocus('message')}
+          onBlur={handleBlur}
+          className="floating-input floating-textarea"
+          placeholder=" "
+          rows={4}
+        />
+        <label
+          htmlFor="message"
+          className={cn(
+            'floating-label',
+            shouldFloat('message') && 'floating-label-active'
+          )}
+        >
+          Tell us briefly about your situation (optional)
+        </label>
+      </div>
 
       {/* Submit error */}
       {submitError && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-soft text-red-700">
+        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
           {submitError}
         </div>
       )}
@@ -421,21 +297,21 @@ export default function ContactForm({
       <button
         type="submit"
         disabled={isSubmitting}
-        className="btn-primary-lg w-full"
+        className="btn-primary w-full text-lg py-4"
       >
         {isSubmitting ? (
           <>
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
-            Submitting...
+            Sending...
           </>
         ) : (
-          'Get Pricing'
+          'Request a Call'
         )}
       </button>
 
       {/* Privacy note */}
-      <p className="text-sm text-gray-500 text-center">
-        No obligation. Just honest guidance for your family.
+      <p className="text-sm text-ink/50 text-center">
+        No obligation. Your information is secure and never shared.
       </p>
     </form>
   )

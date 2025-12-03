@@ -25,58 +25,57 @@ export default function FAQ({ customFaqs = [] }: FAQProps) {
     setOpenItems(newOpenItems)
   }
 
+  const scrollToForm = () => {
+    const form = document.getElementById('contact-form')
+    if (form) form.scrollIntoView({ behavior: 'smooth' })
+  }
+
   return (
-    <section id="faq" className="section bg-section-alt">
-      <div className="container-page">
+    <section id="faq" className="section content-section">
+      <div className="container-luxury">
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-12">
-            <p className="section-label">FAQ</p>
-            <h2 className="heading-2 mb-4">Common Questions</h2>
+            <p className="heading-elegant text-lg text-sage mb-4">faq</p>
+            <h2 className="heading-display mb-6">Common Questions</h2>
             <p className="body-text">
               We understand you have questions. Here are answers to the most common ones.
             </p>
           </div>
 
-          <div className="bg-white rounded-card shadow-soft overflow-hidden">
+          <div className="faq-container">
             {allFaqs.map((faq, index) => (
               <div key={index} className="faq-item">
                 <button
                   onClick={() => toggleItem(index)}
-                  className="faq-button px-6"
+                  className="faq-button"
                   aria-expanded={openItems.has(index)}
                 >
-                  <span className="pr-4">{faq.question}</span>
+                  <span className="pr-4 text-left">{faq.question}</span>
                   <ChevronDown
                     className={cn(
-                      'w-5 h-5 text-gray-400 transition-transform duration-200 flex-shrink-0',
+                      'w-5 h-5 text-sage transition-transform duration-300 flex-shrink-0',
                       openItems.has(index) && 'rotate-180'
                     )}
                   />
                 </button>
                 <div
                   className={cn(
-                    'overflow-hidden transition-all duration-200',
+                    'overflow-hidden transition-all duration-300',
                     openItems.has(index) ? 'max-h-96' : 'max-h-0'
                   )}
                 >
-                  <div className="faq-content px-6">{faq.answer}</div>
+                  <div className="faq-content">{faq.answer}</div>
                 </div>
               </div>
             ))}
           </div>
 
           {/* Still have questions CTA */}
-          <div className="mt-10 text-center">
-            <p className="text-gray-600 mb-4">
+          <div className="mt-12 text-center">
+            <p className="body-text mb-6">
               Still have questions? We&apos;re here to help.
             </p>
-            <button
-              onClick={() => {
-                const element = document.getElementById('contact')
-                if (element) element.scrollIntoView({ behavior: 'smooth' })
-              }}
-              className="btn-primary"
-            >
+            <button onClick={scrollToForm} className="btn-primary">
               Contact Us
             </button>
           </div>
